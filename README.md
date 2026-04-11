@@ -1,5 +1,5 @@
-# soft real-time gpu-supervisor
-系统关键特性
+# soft real-time gpu-supervisor(by GPT)
+## 关键特性
 
 调度器（✔）
 队列系统（✔）
@@ -41,3 +41,15 @@ GPU状态监控
 失败次数
 
 ✅ 低耦合 Web UI与scheduler相互独立
+
+## ui展示
+![alt text](./resources/image.png)
+
+## 启动
+```
+# 调度器
+nohup python scheduler.py >schedule.log 2>&1 &
+# web
+python web/app.py
+
+```

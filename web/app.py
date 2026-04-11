@@ -3,12 +3,16 @@ import subprocess
 import yaml
 import json
 import os
+from pathlib import Path
+
+BASE_DIR = Path(__file__).resolve().parent
+ROOT_DIR = BASE_DIR.parent
 
 app = Flask(__name__)
 
-CONFIG_PATH = "../config.yaml"
-STATE_PATH = "../runtime_state.json"
-HISTORY_PATH = "../task_history.json"
+CONFIG_PATH = ROOT_DIR / "config.yaml"
+STATE_PATH = ROOT_DIR / "runtime_state.json"
+HISTORY_PATH = ROOT_DIR / "task_history.json"
 
 @app.route("/history")
 def history():

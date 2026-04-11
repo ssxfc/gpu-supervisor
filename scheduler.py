@@ -1,4 +1,5 @@
 import subprocess
+import atexit
 import time
 import os
 import yaml
@@ -18,11 +19,25 @@ enabled = True
 running_jobs = []
 
 # ===== 工具 =====
+import sys  # 记得在文件顶部加上这一行
+
+# ===== 自动识别系统，构建正确命令 =====
 def build_cmd(script, args_dict):
-    cmd = ["bash", script]
+    # 判断是不是 Windows
+    is_windows = sys.platform.startswith("win")
+
+    # Windows：用 cmd.exe 执行 .bat 脚本
+    if is_windows:
+        cmd = ["cmd.exe", "/c", script]
+    # Linux / macOS：用 bash 执行 .sh 脚本
+    else:
+        cmd = ["bash", script]
+
+    # 追加所有参数
     for k, v in args_dict.items():
         cmd.append(f"--{k}")
         cmd.append(str(v))
+
     return cmd
 
 
@@ -36,7 +51,7 @@ def load_history():
 
 
 def save_history():
-    with open(HISTORY_PATH, "w") as f:
+    with open(HISTORY_PATH, "w+") as f:
         json.dump(task_history, f, indent=2)
 
 
@@ -74,6 +89,16 @@ def dump_state():
         json.dump(data, f, indent=2)
 
 
+# 退出时要做的事
+def cleanup():
+    # 清空运行状态文件，标记没有任务在运行
+    with open(STATE_PATH, "w") as f:
+        json.dump({"running_jobs": []}, f)
+
+# 注册：程序退出时自动调用
+atexit.register(cleanup)
+
+
 # ===== 配置热更新 =====
 def load_config():
     global config_mtime, priority_tasks, default_task, enabled
@@ -96,7 +121,7 @@ def load_config():
 
     # priority tasks
     priority_tasks.clear()
-    for t in config["priority_tasks"]:
+    for t in config.get("priority_tasks", []):
         priority_tasks.append({
             "name": t["name"],
             "script": t["script"],
@@ -175,7 +200,12 @@ def launch_job(task, gpu_id, run_idx):
 
     cmd = build_cmd(task["script"], args)
 
-    proc = subprocess.Popen(cmd, env=env)
+    proc = subprocess.Popen(
+        cmd,
+        env=env,
+        stdout=subprocess.DEVNULL,
+        stderr=subprocess.DEVNULL
+    )
 
     running_jobs.append((proc, gpu_id, task["name"]))
 

@@ -90,8 +90,8 @@ if __name__ == "__main__":
     parser.add_argument("--lr", type=float, default=1e-3)
     parser.add_argument("--epochs", type=int, default=100)
     parser.add_argument("--batch_size", type=int, default=8)
-    parser.add_argument("--img_size", type=int, default=128)
-    parser.add_argument("--steps_per_epoch", type=int, default=20)
+    parser.add_argument("--img_size", type=int, default=32)
+    parser.add_argument("--steps_per_epoch", type=int, default=2)
 
     # 👇 调度器传入
     parser.add_argument("--run_idx", type=int, default=0)

@@ -6,14 +6,14 @@ check_interval: 30
 
 # priority_tasks:
 #   - name: exp_A
-#     script: ./scripts/train.sh
+#     script: scripts\train.bat
 #     repeat: 3
 #     args:
 #       lr: 0.001
 
 default_task:
   name: default
-  script: ./scripts/train.sh
+  script: scripts\train.bat
   repeat: 100
   args:
       lr: 0.01
