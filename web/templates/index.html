@@ -1,0 +1,43 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>GPU Scheduler</title>
+</head>
+<body>
+
+<h2>GPU 状态</h2>
+<pre id="gpu"></pre>
+
+<h2>任务状态</h2>
+<pre id="jobs"></pre>
+
+<h2>配置</h2>
+<textarea id="config" rows="20" cols="80"></textarea><br>
+<button onclick="saveConfig()">保存配置</button>
+
+<script>
+async function load() {
+    let gpu = await fetch("/gpu").then(r => r.json());
+    let jobs = await fetch("/jobs").then(r => r.json());
+    let config = await fetch("/config").then(r => r.json());
+
+    document.getElementById("gpu").textContent = JSON.stringify(gpu, null, 2);
+    document.getElementById("jobs").textContent = JSON.stringify(jobs, null, 2);
+    document.getElementById("config").value = JSON.stringify(config, null, 2);
+}
+
+async function saveConfig() {
+    let cfg = JSON.parse(document.getElementById("config").value);
+    await fetch("/config", {
+        method: "POST",
+        headers: {"Content-Type": "application/json"},
+        body: JSON.stringify(cfg)
+    });
+    alert("已保存");
+}
+
+setInterval(load, 3000);
+</script>
+
+</body>
+</html>

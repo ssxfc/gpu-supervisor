@@ -1,0 +1,19 @@
+enabled: true
+
+max_jobs: 2
+mem_threshold: 20000
+check_interval: 30
+
+priority_tasks:
+  - name: exp_A
+    script: ./scripts/train.sh
+    repeat: 3
+    args:
+      lr: 0.001
+
+default_task:
+  name: default
+  script: ./scripts/train.sh
+  repeat: 100
+  args:
+      lr: 0.01
