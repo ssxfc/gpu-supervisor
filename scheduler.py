@@ -6,6 +6,9 @@ import json
 
 CONFIG_PATH = "config.yaml"
 STATE_PATH = "runtime_state.json"
+HISTORY_PATH = "task_history.json"
+
+task_history = {}
 
 config_mtime = 0
 priority_tasks = []
@@ -21,6 +24,38 @@ def build_cmd(script, args_dict):
         cmd.append(f"--{k}")
         cmd.append(str(v))
     return cmd
+
+
+def load_history():
+    global task_history
+    if os.path.exists(HISTORY_PATH):
+        with open(HISTORY_PATH) as f:
+            task_history = json.load(f)
+    else:
+        task_history = {}
+
+
+def save_history():
+    with open(HISTORY_PATH, "w") as f:
+        json.dump(task_history, f, indent=2)
+
+
+def update_history(task_name, ret):
+    if task_name not in task_history:
+        task_history[task_name] = {
+            "success": 0,
+            "fail": 0,
+            "last_status": "None" # -1 step
+        }
+
+    if ret == 0:
+        task_history[task_name]["success"] += 1
+        task_history[task_name]["last_status"] = "successful"
+    else:
+        task_history[task_name]["fail"] += 1
+        task_history[task_name]["last_status"] = "failed"
+
+    save_history()
 
 
 def dump_state():
@@ -92,11 +127,20 @@ def get_gpu_free_memory():
 def clean_finished_jobs():
     global running_jobs
     new_jobs = []
+
     for proc, gpu_id, name in running_jobs:
-        if proc.poll() is None:
+        ret = proc.poll()
+
+        if ret is None:
+            # 还在运行
             new_jobs.append((proc, gpu_id, name))
         else:
-            print(f"[DONE] {name} on GPU {gpu_id}")
+            # 任务刚结束
+            print(f"[DONE] {name} on GPU {gpu_id}, return={ret}")
+
+            # 👇 在这里记录成功/失败
+            update_history(name, ret)
+
     running_jobs = new_jobs
 
 

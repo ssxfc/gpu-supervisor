@@ -2,28 +2,165 @@
 <html>
 <head>
     <title>GPU Scheduler</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            background: #f5f6fa;
+            margin: 20px;
+        }
+
+        h2 {
+            margin-top: 30px;
+        }
+
+        .card {
+            background: white;
+            padding: 15px;
+            border-radius: 10px;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.1);
+            margin-bottom: 20px;
+        }
+
+        .gpu {
+            padding: 8px;
+            margin: 5px 0;
+            border-radius: 6px;
+        }
+
+        .gpu.free {
+            background: #e8f8f5;
+            color: #27ae60;
+        }
+
+        .gpu.busy {
+            background: #fdecea;
+            color: #e74c3c;
+        }
+
+        .job {
+            padding: 8px;
+            margin: 5px 0;
+            border-radius: 6px;
+        }
+
+        .running {
+            background: #eafaf1;
+            color: #27ae60;
+        }
+
+        .done {
+            background: #f0f0f0;
+            color: #555;
+        }
+
+        .fail {
+            background: #fdecea;
+            color: #e74c3c;
+        }
+
+        textarea {
+            width: 100%;
+            border-radius: 6px;
+            padding: 10px;
+            font-family: monospace;
+        }
+
+        button {
+            margin-top: 10px;
+            padding: 10px 20px;
+            border: none;
+            border-radius: 6px;
+            background: #3498db;
+            color: white;
+            cursor: pointer;
+        }
+
+        button:hover {
+            background: #2980b9;
+        }
+
+    </style>
 </head>
 <body>
 
-<h2>GPU 状态</h2>
-<pre id="gpu"></pre>
+<h1>🚀 GPU Scheduler Dashboard</h1>
 
-<h2>任务状态</h2>
-<pre id="jobs"></pre>
+<div class="card">
+    <h2>GPU 状态</h2>
+    <div id="gpu"></div>
+</div>
 
-<h2>配置</h2>
-<textarea id="config" rows="20" cols="80"></textarea><br>
-<button onclick="saveConfig()">保存配置</button>
+<div class="card">
+    <h2>任务状态</h2>
+    <div id="jobs"></div>
+</div>
+
+<div class="card">
+    <h2>任务历史</h2>
+    <div id="history"></div>
+</div>
+
+<div class="card">
+    <h2>配置</h2>
+    <textarea id="config" rows="15"></textarea>
+    <br>
+    <button onclick="saveConfig()">保存配置</button>
+</div>
 
 <script>
 async function load() {
     let gpu = await fetch("/gpu").then(r => r.json());
     let jobs = await fetch("/jobs").then(r => r.json());
+    let history = await fetch("/history").then(r => r.json());
     let config = await fetch("/config").then(r => r.json());
 
-    document.getElementById("gpu").textContent = JSON.stringify(gpu, null, 2);
-    document.getElementById("jobs").textContent = JSON.stringify(jobs, null, 2);
-    document.getElementById("config").value = JSON.stringify(config, null, 2);
+    // ===== GPU =====
+    let gpuHtml = "";
+    gpu.forEach(g => {
+        let cls = g.free_mem > 20000 ? "gpu free" : "gpu busy";
+
+        gpuHtml += `
+            <div class="${cls}">
+                GPU ${g.gpu} |
+                Free: ${g.free_mem} MB |
+                Used: ${g.used_mem} MB |
+                Util: ${g.util}%
+            </div>
+        `;
+    });
+    document.getElementById("gpu").innerHTML = gpuHtml;
+
+    // ===== JOBS =====
+    let jobHtml = "";
+    jobs.running_jobs?.forEach(j => {
+        let cls = j.status === "running" ? "job running" : "job done";
+
+        jobHtml += `
+            <div class="${cls}">
+                ${j.task} | GPU ${j.gpu} | PID ${j.pid} | ${j.status}
+            </div>
+        `;
+    });
+    document.getElementById("jobs").innerHTML = jobHtml;
+
+    // ===== HISTORY =====
+    let histHtml = "";
+    for (let name in history) {
+        let h = history[name];
+
+        let cls = h.fail > 0 ? "fail" : "running";
+
+        histHtml += `
+            <div class="job ${cls}">
+                ${name} | ✔ ${h.success} | ✖ ${h.fail}
+            </div>
+        `;
+    }
+    document.getElementById("history").innerHTML = histHtml;
+
+    // ===== CONFIG =====
+    document.getElementById("config").value =
+        JSON.stringify(config, null, 2);
 }
 
 async function saveConfig() {
@@ -37,6 +174,7 @@ async function saveConfig() {
 }
 
 setInterval(load, 3000);
+load();
 </script>
 
 </body>

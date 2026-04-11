@@ -8,6 +8,15 @@ app = Flask(__name__)
 
 CONFIG_PATH = "../config.yaml"
 STATE_PATH = "../runtime_state.json"
+HISTORY_PATH = "../task_history.json"
+
+@app.route("/history")
+def history():
+    if not os.path.exists(HISTORY_PATH):
+        return jsonify({})
+    
+    with open(HISTORY_PATH) as f:
+        return jsonify(json.load(f))
 
 # ===== GPU =====
 def get_gpu_status():
