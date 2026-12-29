@@ -96,20 +96,6 @@
             font-family: monospace;
         }
 
-        button {
-            margin-top: 10px;
-            padding: 10px 20px;
-            background: #2563eb;
-            border: none;
-            border-radius: 6px;
-            color: white;
-            font-size: 16px;
-            cursor: pointer;
-        }
-
-        button:hover {
-            background: #1d4ed8;
-        }
     </style>
 </head>
 
@@ -139,9 +125,8 @@
 
         <!-- CONFIG -->
         <div class="card">
-            <h2>配置</h2>
-            <textarea id="config"></textarea>
-            <button onclick="saveConfig()">保存配置</button>
+            <h2>配置（只读）</h2>
+            <textarea id="config" readonly aria-label="当前配置"></textarea>
         </div>
 
     </div>
@@ -216,16 +201,6 @@
             // ===== CONFIG =====
             document.getElementById("config").value =
                 JSON.stringify(config, null, 2);
-        }
-
-        async function saveConfig() {
-            let cfg = JSON.parse(document.getElementById("config").value);
-            await fetch("/config", {
-                method: "POST",
-                headers: { "Content-Type": "application/json" },
-                body: JSON.stringify(cfg)
-            });
-            alert("已保存");
         }
 
         setInterval(load, 3000);

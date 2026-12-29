@@ -1,4 +1,4 @@
-from flask import Flask, jsonify, request, render_template
+from flask import Flask, jsonify, render_template
 import subprocess
 import yaml
 import json
@@ -65,14 +65,6 @@ def jobs():
 def get_config():
     with open(CONFIG_PATH) as f:
         return jsonify(yaml.safe_load(f))
-
-
-@app.route("/config", methods=["POST"])
-def update_config():
-    data = request.json
-    with open(CONFIG_PATH, "w") as f:
-        yaml.dump(data, f)
-    return {"status": "ok"}
 
 
 if __name__ == "__main__":
