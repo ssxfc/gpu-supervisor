@@ -4,6 +4,9 @@ import time
 import os
 import yaml
 import json
+import sys
+from pathlib import Path
+from typing import NamedTuple
 
 CONFIG_PATH = "config.yaml"
 STATE_PATH = "runtime_state.json"
@@ -16,10 +19,15 @@ priority_tasks = []
 default_task = None
 enabled = True
 
-running_jobs = []
+class Job(NamedTuple):
+    proc: subprocess.Popen
+    gpu: int
+    name: str
+    run_idx: int
+    log: Path
 
-# ===== 工具 =====
-import sys  # 记得在文件顶部加上这一行
+
+running_jobs = []
 
 # ===== 自动识别系统，构建正确命令 =====
 def build_cmd(script, args_dict):
@@ -55,7 +63,7 @@ def save_history():
         json.dump(task_history, f, indent=2)
 
 
-def update_history(task_name, ret):
+def update_history(task_name, ret, log):
     if task_name not in task_history:
         task_history[task_name] = {
             "success": 0,
@@ -69,6 +77,8 @@ def update_history(task_name, ret):
     else:
         task_history[task_name]["fail"] += 1
         task_history[task_name]["last_status"] = "failed"
+        task_history[task_name]["last_failure_log"] = str(log)
+        task_history[task_name]["last_failure_code"] = ret
 
     save_history()
 
@@ -77,12 +87,13 @@ def dump_state():
     data = {
         "running_jobs": [
             {
-                "task": name,
-                "gpu": gpu_id,
-                "pid": proc.pid,
-                "status": "running" if proc.poll() is None else "done"
+                "task": job.name,
+                "gpu": job.gpu,
+                "pid": job.proc.pid,
+                "log": str(job.log),
+                "status": "running" if job.proc.poll() is None else "done"
             }
-            for proc, gpu_id, name in running_jobs
+            for job in running_jobs
         ]
     }
     with open(STATE_PATH, "w") as f:
@@ -149,28 +160,39 @@ def get_gpu_free_memory():
     return [int(x) for x in result.decode().strip().split("\n")]
 
 
+def report_result(name, run_idx, gpu, ret, log):
+    status = "FAILED" if ret else "DONE"
+    print(f"[{status}] {name} #{run_idx} GPU={gpu} return={ret} log={log}", flush=True)
+    if ret:
+        try:
+            with log.open("rb") as f:
+                f.seek(max(0, f.seek(0, os.SEEK_END) - 4096))
+                lines = f.read().decode("utf-8", errors="replace").splitlines()
+            if lines:
+                print("\n".join(lines[-10:]), flush=True)
+        except OSError as exc:
+            print(f"[ERROR] {exc}", flush=True)
+    update_history(name, ret, log)
+
+
 def clean_finished_jobs():
     global running_jobs
     new_jobs = []
 
-    for proc, gpu_id, name in running_jobs:
-        ret = proc.poll()
+    for job in running_jobs:
+        ret = job.proc.poll()
 
         if ret is None:
             # 还在运行
-            new_jobs.append((proc, gpu_id, name))
+            new_jobs.append(job)
         else:
-            # 任务刚结束
-            print(f"[DONE] {name} on GPU {gpu_id}, return={ret}")
-
-            # 👇 在这里记录成功/失败
-            update_history(name, ret)
+            report_result(job.name, job.run_idx, job.gpu, ret, job.log)
 
     running_jobs = new_jobs
 
 
 def get_used_gpus():
-    return [gpu_id for _, gpu_id, _ in running_jobs]
+    return [job.gpu for job in running_jobs]
 
 
 # ===== 调度 =====
@@ -188,10 +210,14 @@ def get_next_task():
 
 
 def launch_job(task, gpu_id, run_idx):
-    print(f"[RUN] {task['name']} #{run_idx} on GPU {gpu_id}")
+    log = Path("logs") / f"{time.time_ns()}_gpu{gpu_id}_run{run_idx}.log"
+    log.parent.mkdir(exist_ok=True)
+    label = f"{task['name']} #{run_idx} GPU={gpu_id}"
+    print(f"[RUN] {label} log={log}", flush=True)
 
     env = os.environ.copy()
     env["CUDA_VISIBLE_DEVICES"] = str(gpu_id)
+    env["PYTHONUNBUFFERED"] = "1"
 
     args = dict(task["args"])
     args["run_idx"] = run_idx
@@ -200,19 +226,22 @@ def launch_job(task, gpu_id, run_idx):
 
     cmd = build_cmd(task["script"], args)
 
-    proc = subprocess.Popen(
-        cmd,
-        env=env,
-        stdout=subprocess.DEVNULL,
-        stderr=subprocess.DEVNULL
-    )
+    with log.open("x", encoding="utf-8") as output:
+        print(f"[RUN] {label}", file=output, flush=True)
+        try:
+            proc = subprocess.Popen(cmd, env=env, stdout=output, stderr=subprocess.STDOUT)
+        except OSError as exc:
+            print(f"[START ERROR] {exc}", file=output, flush=True)
+            report_result(task["name"], run_idx, gpu_id, "launch_error", log)
+            return
 
-    running_jobs.append((proc, gpu_id, task["name"]))
+    running_jobs.append(Job(proc, gpu_id, task["name"], run_idx, log))
 
 
 # ===== 主循环 =====
 if __name__ == "__main__":
-    print("[INFO] Scheduler started")
+    print("[INFO] Scheduler started", flush=True)
+    load_history()
 
     while True:
         try:
@@ -251,5 +280,5 @@ if __name__ == "__main__":
             time.sleep(CHECK_INTERVAL)
 
         except Exception as e:
-            print("[ERROR]", e)
+            print("[ERROR]", e, flush=True)
             time.sleep(CHECK_INTERVAL)

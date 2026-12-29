@@ -45,9 +45,9 @@ GPU状态监控
 ## ui展示
 ![alt text](./resources/image.png)
 
-## Linux 调度外部 Python 脚本
+## Linux MMSegmentation
 
-`scripts/train.sh` 每次启动训练前都会加载 `$HOME/anaconda3/etc/profile.d/conda.sh` 并激活 `plpl`。按服务器实际安装路径和环境名修改脚本开头的两行即可。将 `config.yaml` 中的 `default_task` 替换为以下示例。
+`scripts/train.sh` 激活 `zww_mmseg_vmamba_hmtunet` 后，在训练项目目录执行 `python ./tools/train.py`。请根据服务器修改脚本中的 Conda 路径和项目目录，并确保训练入口从环境变量 `TRAIN_CONFIG` 读取配置文件路径。下面的配置示例用于替换 `config.yaml` 中的 `default_task`。
 
 ```yaml
 default_task:
@@ -55,10 +55,14 @@ default_task:
   script: scripts/train.sh
   repeat: 1
   args:
-    entry: ./tools/a.py
+    conf: ./configs/example.py
 ```
 
-在项目根目录执行 `TRAIN_WORK_DIR=/data/a python scheduler.py`，训练进程会在 `/data/a` 下运行 `python ./tools/a.py`。也可以直接在 `scripts/train.sh` 开头设置工作目录。调度参数由脚本处理，其余参数如 `lr: 0.01` 会原样传给 Python。
+## 查看任务失败原因
+
+在项目根目录运行 `tail -F schedule.log` 查看下方启动命令产生的调度日志。每条 `[RUN]` 都包含独立日志路径，使用 `tail -F logs/对应文件名.log` 可以在任务运行期间查看标准输出和错误输出。
+
+调度器在下一次轮询时报告退出状态。遇到 `[FAILED]` 时，查看该行的 GPU、退出码和日志路径，后面会附上日志末尾最多 10 行（最多读取 4 KiB）。`task_history.json` 的 `last_failure_log` 和 `last_failure_code` 保留该任务最近一次失败记录。任务日志不会自动清理。
 
 ## 启动
 ```

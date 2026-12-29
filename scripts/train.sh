@@ -12,6 +12,7 @@ while (( $# )); do
     case "$1" in
         --conf|--config) export TRAIN_CONFIG="$2" ;;
         --gpu_id)        export CUDA_VISIBLE_DEVICES="$2" ;;
+        --run_idx|--task_name) ;;
         *) echo "不支持的参数：$1" >&2; exit 2 ;;
     esac
     shift 2

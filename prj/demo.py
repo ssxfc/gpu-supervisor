@@ -95,7 +95,8 @@ if __name__ == "__main__":
 
     # 👇 调度器传入
     parser.add_argument("--run_idx", type=int, default=0)
-    parser.add_argument("--gpu_id", type=int, default=2)
+    # CUDA_VISIBLE_DEVICES 只暴露一张卡时，进程内的设备编号为 0。
+    parser.add_argument("--gpu_id", type=int, default=0)
     parser.add_argument("--task_name", type=str, default="debug")
 
     args = parser.parse_args()
