@@ -13,7 +13,7 @@ check_interval: 30
 
 default_task:
   name: default
-  script: scripts\train.bat
+  script: scripts/demo.sh
   repeat: 100
   args:
-      lr: 0.01
+      conf: ./

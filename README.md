@@ -45,6 +45,21 @@ GPU状态监控
 ## ui展示
 ![alt text](./resources/image.png)
 
+## Linux 调度外部 Python 脚本
+
+`scripts/train.sh` 每次启动训练前都会加载 `$HOME/anaconda3/etc/profile.d/conda.sh` 并激活 `plpl`。按服务器实际安装路径和环境名修改脚本开头的两行即可。将 `config.yaml` 中的 `default_task` 替换为以下示例。
+
+```yaml
+default_task:
+  name: train_a
+  script: scripts/train.sh
+  repeat: 1
+  args:
+    entry: ./tools/a.py
+```
+
+在项目根目录执行 `TRAIN_WORK_DIR=/data/a python scheduler.py`，训练进程会在 `/data/a` 下运行 `python ./tools/a.py`。也可以直接在 `scripts/train.sh` 开头设置工作目录。调度参数由脚本处理，其余参数如 `lr: 0.01` 会原样传给 Python。
+
 ## 启动
 ```
 # 调度器
